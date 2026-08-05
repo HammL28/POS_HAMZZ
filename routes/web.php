@@ -1,0 +1,54 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Authcontroller;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ItemPenjualanController;
+use App\Http\Controllers\PenjualanController;
+use App\Http\Controllers\ProdukController;
+use App\Http\Controllers\UserController;
+
+// --- GUEST ROUTES ---
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'index'])->name('login');
+    Route::post('/auth', [AuthController::class, 'auth'])->name('auth');
+    
+    // Google OAuth Routes
+    Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])->name('auth.google');
+    Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->name('auth.google.callback');
+});
+
+// --- AUTHENTICATED ROUTES ---
+Route::middleware('auth')->group(function () {
+    
+    // Dashboard & Logout
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/logout', function() {
+        return redirect()->route('login')->with('error', 'Silakan gunakan tombol logout untuk keluar dengan aman.');
+    })->name('logout.get');
+
+    // --- FITUR PROFIL & GANTI PASSWORD (Bisa diakses Semua Role) ---
+    Route::get('/profile', [UserController::class, 'profile'])->name('profile.index');
+    Route::put('/profile/update', [UserController::class, 'updateProfile'])->name('profile.update');
+    Route::put('/profile/password', [UserController::class, 'updatePassword'])->name('profile.password');
+
+    // --- KHUSUS ADMIN ---
+    Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
+        // Kelola Users
+        Route::get('/users', [UserController::class, 'index'])->name('users');
+        Route::get('/users/create', [UserController::class, 'create'])->name('users.create');  
+        Route::post('/users/store', [UserController::class, 'store'])->name('users.store');
+        Route::get('/users/edit/{user}', [UserController::class, 'edit'])->name('users.edit');
+        Route::put('/users/update/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::delete('/users/destroy/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+    });
+
+    // --- ADMIN & KASIR ---
+    Route::middleware('role:admin,kasir')->group(function () {
+        Route::resource('produk', ProdukController::class);
+        Route::resource('penjualan', PenjualanController::class);
+        Route::resource('itempenjualan', ItemPenjualanController::class);
+    });
+
+});
